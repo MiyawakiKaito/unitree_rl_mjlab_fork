@@ -196,8 +196,8 @@ HOME_KEYFRAME = EntityCfg.InitialStateCfg(
     ".*_hip_pitch_joint": -0.1,
     ".*_knee_joint": 0.3,
     ".*_ankle_pitch_joint": -0.2,
-    ".*_shoulder_pitch_joint": 0.35,
-    ".*_elbow_joint": 0.87,
+    ".*_shoulder_pitch_joint": -0.5, #0.35
+    ".*_elbow_joint": -0.3, #0.87?
     "left_shoulder_roll_joint": 0.18,
     "right_shoulder_roll_joint": -0.18,
   },
