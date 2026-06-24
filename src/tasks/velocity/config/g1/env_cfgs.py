@@ -9,9 +9,11 @@ from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
+from mjlab.managers.scene_entity_config import SceneEntityCfg #新規追加 2026/06/10 DR1
 from mjlab.sensor import ContactMatch, ContactSensorCfg, RayCastSensorCfg
-from mjlab.tasks.velocity import mdp
+# from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
+import src.tasks.velocity.mdp as mdp
 from src.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
 
@@ -83,6 +85,28 @@ def unitree_g1_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.events["foot_friction"].params["asset_cfg"].geom_names = geom_names
   cfg.events["base_com"].params["asset_cfg"].body_names = ("torso_link",)
 
+  # Condition S: symmetric payload force DR.
+  # The total payload mass is sampled once per environment at reset and
+  # distributed symmetrically over left/right arm bodies.
+  arm_payload_bodies = (
+    "left_elbow_link",
+    "left_wrist_yaw_link",
+    "right_elbow_link",
+    "right_wrist_yaw_link",
+  )
+  cfg.events["arm_payload_force"] = EventTermCfg(
+    func=mdp.apply_payload_force_to_bodies,
+    mode="reset",
+    params={
+      "asset_cfg": SceneEntityCfg("robot", body_names=arm_payload_bodies),
+      "mass_range": (0.0, 2.0),
+      "gravity": 9.81,
+      "body_mass_weights": (0.35, 0.15, 0.35, 0.15),
+      "lateral_force_range": (0.0, 0.0),
+      "torque_range": (0.0, 0.0),
+    },
+  )
+
   # Rationale for std values:
   # - Knees/hip_pitch get the loosest std to allow natural leg bending during stride.
   # - Hip roll/yaw stay tighter to prevent excessive lateral sway and keep gait stable.
@@ -139,6 +163,30 @@ def unitree_g1_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     func=mdp.self_collision_cost,
     weight=-1.0,
     params={"sensor_name": self_collision_cfg.name, "force_threshold": 10.0},
+  )
+
+  # 新規追加 2026/06/16 DR1
+  # Payload-like downward force distributed over forearms and hands.
+  # This is closer to a "holding an object with both arms" posture than
+  # applying all payload force to the hands only.
+  arm_payload_bodies = (
+    "left_elbow_link",
+    "left_wrist_yaw_link",
+    "right_elbow_link",
+    "right_wrist_yaw_link",
+  )
+  cfg.events["arm_payload_force"] = EventTermCfg(
+    func=mdp.apply_payload_force_to_bodies,
+    mode="reset",
+    params={
+      "asset_cfg": SceneEntityCfg("robot", body_names=arm_payload_bodies),
+      "mass_range": (0.0, 2.0),
+      "gravity": 9.81,
+      # More load on forearms than hands.
+      "body_mass_weights": (0.35, 0.15, 0.35, 0.15),
+      "lateral_force_range": (-0.5, 0.5),
+      "torque_range": (-0.1, 0.1),
+    },
   )
 
   # Apply play mode overrides.
